@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Weekly Van Checklist</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --page:#D9D9D6; --paper:#FFFFFF; --ink:#111111; --muted:#5A5A5A; --line:#000000;
+    --bar:#222222; --fail-bg:#FDF0EE;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);font-family:Calibri,"Segoe UI",Arial,Helvetica,sans-serif;line-height:1.4}
+  /* ---------- Controls (outside the form — not part of the printed sheet) ---------- */
+  .toolbar{max-width:880px;margin:0 auto;padding:14px 14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .toolbar .note{font-size:13.5px;color:#333;max-width:430px}
+  .toolbar .note b{font-weight:700}
+  .counts{font-size:13.5px;color:#333;white-space:nowrap}
+  .counts b{font-variant-numeric:tabular-nums}
+  .tbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1.5px solid var(--bar);background:#fff;color:var(--bar);border-radius:4px;padding:0 14px;min-height:40px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .btn:active{transform:scale(.98)}
+  .btn.dark{background:var(--bar);color:#fff}
+  /* ---------- The sheet — same design as the uploaded PDF ---------- */
+  .sheet{background:var(--paper);max-width:880px;margin:14px auto 0;padding:44px 48px 40px;box-shadow:0 2px 14px rgba(0,0,0,.28)}
+  @media(max-width:640px){ .sheet{padding:26px 14px 24px;margin-top:10px} }
+  h1{margin:0;text-align:center;font-size:27px;font-weight:700;letter-spacing:.01em;color:#000}
+  @media(max-width:640px){ h1{font-size:23px} }
+  .subtitle{margin:22px 0 14px;font-size:15.5px;color:#000}
+  @media(max-width:640px){ .subtitle{font-size:14px;margin:16px 0 10px} }
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  td,th{border:1px solid var(--line);padding:7px 9px;font-size:15px;vertical-align:middle;word-wrap:break-word}
+  @media(max-width:640px){ td,th{font-size:13.5px;padding:6px 5px} }
+  .lbl{font-weight:400}
+  .val{text-align:center}
+  .spacer td{height:26px;padding:0}
+  table + table{margin-top:-1px}
+  .sig-wrap{margin-top:26px}
+  /* Editable fields look like the printed text until tapped */
+  .fld{width:100%;border:none;background:transparent;font:inherit;color:inherit;padding:2px;min-height:28px;border-radius:2px}
+  .fld.center{text-align:center}
+  .fld:focus{outline:2px solid #1A56DB;outline-offset:-1px;background:#F2F6FF}
+  td.check-name{padding-right:2px}
+  .name-row{display:flex;align-items:center;gap:2px}
+  .name-row .fld{flex:1;min-width:0}
+  .del{flex:none;border:none;background:none;color:#999;font-size:16px;line-height:1;cursor:pointer;padding:8px 5px;min-height:32px}
+  .del:hover{color:#C0392B}
+  /* Pass / Fail tick boxes, like the ☑ in the PDF */
+  td.tick{text-align:center;padding:4px 2px}
+  .tickbtn{border:none;background:none;cursor:pointer;padding:6px;min-height:40px;min-width:40px;display:inline-grid;place-items:center}
+  .box{display:inline-grid;place-items:center;width:21px;height:21px;border:1.8px solid #000;font-size:16px;font-weight:700;line-height:1;color:#000;background:#fff}
+  .box.failmark{color:#B03A2E}
+  tr.is-fail{background:var(--fail-bg)}
+  th{font-weight:400;text-align:left}
+  /* ---------- Add + download (outside the sheet) ---------- */
+  .below{max-width:880px;margin:0 auto;padding:16px 14px 36px}
+  .add-row{display:flex;gap:8px;flex-wrap:wrap}
+  .add-row input{flex:1;min-width:220px;border:1.5px solid #8a8a8a;border-radius:4px;background:#fff;padding:10px 12px;font:inherit;font-size:15px;min-height:44px}
+  .add-row input:focus{outline:2px solid #1A56DB;outline-offset:1px}
+  .dl-bar{margin-top:14px;background:var(--bar);color:#fff;padding:14px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .dl-bar strong{font-size:15.5px;display:block}
+  .dl-bar span{font-size:13px;opacity:.85}
+  .dl-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .dl-btns button{background:#fff;color:#111;border:none;border-radius:4px;padding:0 16px;min-height:44px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+  .dl-btns button.alt{background:transparent;color:#fff;border:1.5px solid #fff}
+  .hint{font-size:13px;color:#444;margin-top:10px;text-align:center}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#111;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;display:none;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  @media print{
+    body{background:#fff}
+    .toolbar,.below,.del,.toast{display:none !important}
+    .sheet{box-shadow:none;margin:0;max-width:100%;padding:10px 6px}
+    .fld:focus{background:transparent;outline:none}
+  }
+</style>
+</head>
+<body>
+
+  <!-- Controls -->
+  <div class="toolbar">
+    <div>
+      <div class="note"><b>Same form as your PDF</b> — tap any text to edit it, tap a Pass / Fail box to tick it.</div>
+      <div class="counts" id="counts">Passed <b>25</b> · Failed <b>0</b> · To check <b>0</b> of <b>25</b></div>
+    </div>
+    <div class="tbtns">
+      <button class="btn" onclick="markAll('pass')">✓ Mark all Pass</button>
+      <button class="btn" onclick="markAll('none')">Clear all</button>
+      <button class="btn" onclick="resetForm()">Reset to PDF</button>
+    </div>
+  </div>
+
+  <!-- ===== The form — layout matches the uploaded PDF ===== -->
+  <div class="sheet" id="sheet">
+    <h1>Weekly Van Checklist</h1>
+    <p class="subtitle">Complete this checklist weekly to help ensure the vehicle remains roadworthy, safe, and compliant.</p>
+
+    <!-- Vehicle details -->
+    <table aria-label="Vehicle details">
+      <colgroup><col style="width:23%"><col style="width:28%"><col style="width:20%"><col style="width:29%"></colgroup>
+      <tr>
+        <td class="lbl">Vehicle Registration:</td>
+        <td class="val"><input class="fld center" id="reg" type="text" value="LS71 KCV" style="font-size:19px;letter-spacing:.04em" aria-label="Vehicle Registration"></td>
+        <td class="lbl">Week Commencing:</td>
+        <td class="val"><input class="fld center" id="week" type="text" value="23-11-2026" aria-label="Week Commencing"></td>
+      </tr>
+      <tr>
+        <td class="lbl">Driver Name:</td>
+        <td class="val"><input class="fld center" id="driver" type="text" value="Malkit Singh" aria-label="Driver Name"></td>
+        <td class="lbl">Mileage:</td>
+        <td class="val"><input class="fld center" id="mileage" type="text" inputmode="numeric" value="117440" aria-label="Mileage"></td>
+      </tr>
+      <tr class="spacer"><td colspan="4"></td></tr>
+    </table>
+
+    <!-- Checks -->
+    <table aria-label="Checks">
+      <colgroup><col style="width:56%"><col style="width:9%"><col style="width:9%"><col style="width:26%"></colgroup>
+      <thead>
+        <tr><th>Check Item</th><th>Pass</th><th>Fail</th><th>Comments</th></tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+
+    <!-- Sign-off -->
+    <div class="sig-wrap">
+      <table aria-label="Sign-off">
+        <colgroup><col style="width:25%"><col style="width:34%"><col style="width:14%"><col style="width:27%"></colgroup>
+        <tr>
+          <td class="lbl">Driver Signature:</td>
+          <td class="val"><input class="fld center" id="driverSig" type="text" value="Malkit Singh" aria-label="Driver Signature"></td>
+          <td class="lbl">Date:</td>
+          <td class="val"><input class="fld center" id="driverDate" type="text" value="23-11-2026" aria-label="Driver Date"></td>
+        </tr>
+        <tr>
+          <td class="lbl">Supervisor Signature:</td>
+          <td class="val"><input class="fld center" id="supSig" type="text" value="" aria-label="Supervisor Signature"></td>
+          <td class="lbl">Date:</td>
+          <td class="val"><input class="fld center" id="supDate" type="text" value="" aria-label="Supervisor Date"></td>
+        </tr>
+        <tr>
+          <td class="lbl">Notes:</td>
+          <td colspan="3"><input class="fld" id="notes" type="text" value="" placeholder="" aria-label="Notes"></td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Add + downloads -->
+  <div class="below">
+    <div class="add-row">
+      <input id="newItem" type="text" placeholder="Add a new check — e.g. AdBlue level checked" aria-label="New check item">
+      <button class="btn dark" onclick="addItem()">+ Add check</button>
+    </div>
+    <div class="dl-bar">
+      <div><strong>Download this checklist</strong><span>Same format as your uploaded PDF, with your edits included.</span></div>
+      <div class="dl-btns">
+        <button onclick="downloadPDF()">⬇ PDF</button>
+        <button onclick="downloadExcel()">⬇ Excel (.csv)</button>
+        <button class="alt" onclick="downloadHTML()">HTML copy</button>
+      </div>
+    </div>
+    <p class="hint">Remove a check with the small × at the end of its row. The downloaded PDF keeps this same one-page table layout.</p>
+  </div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var DEFAULT_ITEMS = [
+"Tyre condition and tread depth","Tyre pressures checked","Wheel nuts secure","Windscreen free from damage","Windscreen washers working","Wiper blades in good condition","Headlights working","Brake lights working","Indicators working","Reverse lights working","Horn working correctly","Mirrors secure and undamaged","Seat belts functioning correctly","Oil level checked","Coolant level checked","Brake fluid checked","No fluid leaks visible","Battery secure","Vehicle body condition acceptable","Doors opening and closing correctly","Fire extinguisher present","First aid kit present","Tools and materials secured safely","Van kept clean and tidy","Warning triangle / high-vis vest available"
+];
+var items = DEFAULT_ITEMS.map(function(t){ return {text:t, status:"pass", comment:""}; });
+
+function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.style.display="block"; setTimeout(function(){t.style.display="none"},2600); }
+function val(id){ return document.getElementById(id).value; }
+
+function render(){
+  var tb=document.getElementById("tbody"); tb.innerHTML="";
+  items.forEach(function(it,i){
+    var tr=document.createElement("tr");
+    if(it.status==="fail") tr.className="is-fail";
+    tr.innerHTML =
+      '<td class="check-name"><div class="name-row"><input class="fld" type="text" value="'+esc(it.text)+'" data-name="'+i+'" aria-label="Check '+(i+1)+'"><button class="del" data-del="'+i+'" title="Remove this check" aria-label="Remove check '+(i+1)+'">×</button></div></td>'+
+      '<td class="tick"><button class="tickbtn" data-tick="pass" data-i="'+i+'" aria-label="Pass — check '+(i+1)+'" aria-pressed="'+(it.status==="pass")+'"><span class="box">'+(it.status==="pass"?"✓":"")+'</span></button></td>'+
+      '<td class="tick"><button class="tickbtn" data-tick="fail" data-i="'+i+'" aria-label="Fail — check '+(i+1)+'" aria-pressed="'+(it.status==="fail")+'"><span class="box failmark">'+(it.status==="fail"?"✕":"")+'</span></button></td>'+
+      '<td><input class="fld" type="text" value="'+esc(it.comment)+'" data-comment="'+i+'" aria-label="Comment for check '+(i+1)+'"></td>';
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("[data-tick]").forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute("data-i"), s=b.getAttribute("data-tick"); items[i].status = items[i].status===s ? "none" : s; render(); }; });
+  tb.querySelectorAll("[data-del]").forEach(function(b){ b.onclick=function(){ items.splice(+b.getAttribute("data-del"),1); render(); }; });
+  tb.querySelectorAll("[data-name]").forEach(function(inp){ inp.oninput=function(){ items[+inp.getAttribute("data-name")].text=inp.value; }; });
+  tb.querySelectorAll("[data-comment]").forEach(function(inp){ inp.oninput=function(){ items[+inp.getAttribute("data-comment")].comment=inp.value; }; });
+  updateCounts();
+}
+function updateCounts(){
+  var pass=items.filter(function(x){return x.status==="pass"}).length;
+  var fail=items.filter(function(x){return x.status==="fail"}).length;
+  document.getElementById("counts").innerHTML="Passed <b>"+pass+"</b> · Failed <b>"+fail+"</b> · To check <b>"+(items.length-pass-fail)+"</b> of <b>"+items.length+"</b>";
+}
+function markAll(s){ items.forEach(function(x){ x.status=s; }); render(); }
+function addItem(){
+  var v=document.getElementById("newItem").value.trim(); if(!v){ toast("Type the new check first"); return; }
+  items.push({text:v,status:"none",comment:""}); document.getElementById("newItem").value=""; render(); toast("Check added");
+}
+document.getElementById("newItem").addEventListener("keydown",function(e){ if(e.key==="Enter") addItem(); });
+
+function resetForm(){
+  items = DEFAULT_ITEMS.map(function(t){ return {text:t, status:"pass", comment:""}; });
+  document.getElementById("reg").value="LS71 KCV"; document.getElementById("week").value="23-11-2026";
+  document.getElementById("driver").value="Malkit Singh"; document.getElementById("mileage").value="117440";
+  document.getElementById("driverSig").value="Malkit Singh"; document.getElementById("driverDate").value="23-11-2026";
+  document.getElementById("supSig").value=""; document.getElementById("supDate").value=""; document.getElementById("notes").value="";
+  render(); toast("Reset to the original PDF values");
+}
+function data(){
+  return { reg:val("reg"), week:val("week"), driver:val("driver"), mileage:val("mileage"),
+    driverSig:val("driverSig"), driverDate:val("driverDate"), supSig:val("supSig"), supDate:val("supDate"), notes:val("notes") };
+}
+function saveBlob(blob,name){ var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href); a.remove();},500); }
+function fname(ext){ var d=data(); return "Weekly-Van-Checklist-"+(d.reg||"van").replace(/\s+/g,"")+"-"+(d.week||"week")+"."+ext; }
+
+/* PDF in the same format as the uploaded file: centred title, bordered tables, tick boxes */
+function downloadPDF(){
+  try{
+    var d=data();
+    var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+    var L=14, W=182, R=L+W;
+    doc.setTextColor(0);
+    doc.setFont("helvetica","bold"); doc.setFontSize(19);
+    doc.text("Weekly Van Checklist",105,17,{align:"center"});
+    doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
+    doc.text("Complete this checklist weekly to help ensure the vehicle remains roadworthy, safe, and compliant.",L,25);
+    doc.setLineWidth(0.25); doc.setDrawColor(0);
+    /* Meta table: cols 42 / 51 / 36 / 53 */
+    var mx=[L, L+42, L+93, L+129, R];
+    var y=29, rh=9;
+    function metaRow(y, a,b,c,e, big){
+      doc.rect(L,y,W,rh);
+      doc.line(mx[1],y,mx[1],y+rh); doc.line(mx[2],y,mx[2],y+rh); doc.line(mx[3],y,mx[3],y+rh);
+      doc.setFontSize(10.5); doc.text(a||"", L+2, y+6);
+      doc.setFontSize(big?13:10.5); doc.text(b||"", (mx[1]+mx[2])/2, y+6, {align:"center"});
+      doc.setFontSize(10.5); doc.text(c||"", mx[2]+2, y+6);
+      doc.text(e||"", (mx[3]+mx[4])/2, y+6, {align:"center"});
+    }
+    metaRow(y,"Vehicle Registration:", d.reg, "Week Commencing:", d.week, true); y+=rh;
+    metaRow(y,"Driver Name:", d.driver, "Mileage:", d.mileage, false); y+=rh;
+    doc.rect(L,y,W,7); y+=7; /* blank spacer row, as in the original */
+    /* Checks table: cols 102 / 16 / 16 / 48 */
+    var cx=[L, L+102, L+118, L+134, R];
+    var hh=8;
+    doc.rect(L,y,W,hh); doc.line(cx[1],y,cx[1],y+hh); doc.line(cx[2],y,cx[2],y+hh); doc.line(cx[3],y,cx[3],y+hh);
+    doc.setFontSize(10.5);
+    doc.text("Check Item", L+2, y+5.5); doc.text("Pass", cx[1]+2, y+5.5); doc.text("Fail", cx[2]+2, y+5.5); doc.text("Comments", cx[3]+2, y+5.5);
+    y+=hh;
+    var rowH = Math.min(7.4, (262-y-22)/Math.max(items.length,1));
+    items.forEach(function(it){
+      if(y+rowH>278){ doc.addPage(); y=14; }
+      if(it.status==="fail"){ doc.setFillColor(253,240,238); doc.rect(L,y,W,rowH,"F"); }
+      doc.rect(L,y,W,rowH);
+      doc.line(cx[1],y,cx[1],y+rowH); doc.line(cx[2],y,cx[2],y+rowH); doc.line(cx[3],y,cx[3],y+rowH);
+      doc.setFontSize(10);
+      doc.text(doc.splitTextToSize(it.text,99)[0]||"", L+2, y+rowH/2+1.8);
+      doc.setFontSize(9);
+      doc.text(doc.splitTextToSize(it.comment||"",45)[0]||"", cx[3]+2, y+rowH/2+1.8);
+      var cells=[["pass",cx[1],cx[2]],["fail",cx[2],cx[3]]];
+      cells.forEach(function(c){
+        if(it.status===c[0]){
+          var bx=(c[1]+c[2])/2-2.2, by=y+rowH/2-2.2;
+          doc.setLineWidth(0.45); doc.rect(bx,by,4.4,4.4);
+          doc.setFont("helvetica","bold"); doc.setFontSize(11);
+          doc.text(c[0]==="pass"?"✓":"✕", bx+2.2, by+3.7, {align:"center"});
+          doc.setFont("helvetica","normal"); doc.setLineWidth(0.25);
+        }
+      });
+      y+=rowH;
+    });
+    /* Sign-off table: cols 46 / 61 / 25 / 50 */
+    y+=6; if(y>272){ doc.addPage(); y=14; }
+    var sx=[L, L+46, L+107, L+132, R];
+    function sigRow(y,a,b,c,e){
+      doc.rect(L,y,W,rh);
+      doc.line(sx[1],y,sx[1],y+rh); doc.line(sx[2],y,sx[2],y+rh); doc.line(sx[3],y,sx[3],y+rh);
+      doc.setFontSize(10.5); doc.text(a||"", L+2, y+6);
+      doc.text(b||"", (sx[1]+sx[2])/2, y+6, {align:"center"});
+      doc.text(c||"", sx[2]+2, y+6);
+      doc.text(e||"", (sx[3]+sx[4])/2, y+6, {align:"center"});
+    }
+    sigRow(y,"Driver Signature:", d.driverSig, "Date:", d.driverDate); y+=rh;
+    sigRow(y,"Supervisor Signature:", d.supSig, "Date:", d.supDate); y+=rh;
+    if(d.notes){
+      doc.rect(L,y,W,rh); doc.line(sx[1],y,sx[1],y+rh);
+      doc.text("Notes:", L+2, y+6);
+      doc.text(doc.splitTextToSize(d.notes,132)[0]||"", sx[1]+2, y+6);
+    }
+    doc.save(fname("pdf")); toast("PDF downloaded — same format as your file");
+  }catch(e){ toast("PDF failed — try the HTML copy"); }
+}
+function downloadExcel(){
+  var d=data();
+  var rows=[["Weekly Van Checklist"],["Complete this checklist weekly to help ensure the vehicle remains roadworthy, safe, and compliant."],[],
+    ["Vehicle Registration:",d.reg,"Week Commencing:",d.week],["Driver Name:",d.driver,"Mileage:",d.mileage],[],
+    ["Check Item","Pass","Fail","Comments"]];
+  items.forEach(function(it){ rows.push([it.text, it.status==="pass"?"☑":"☐", it.status==="fail"?"☑":"☐", it.comment]); });
+  rows.push([],["Driver Signature:",d.driverSig,"Date:",d.driverDate],["Supervisor Signature:",d.supSig,"Date:",d.supDate],["Notes:",d.notes]);
+  var csv=rows.map(function(r){ return r.map(function(c){ return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'; }).join(","); }).join("\r\n");
+  saveBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),fname("csv")); toast("Excel file downloaded (.csv)");
+}
+function downloadHTML(){
+  var d=data();
+  var rows=items.map(function(it){
+    var pass=it.status==="pass"?'<span class="box">✓</span>':'<span class="box"></span>';
+    var fail=it.status==="fail"?'<span class="box">✕</span>':'<span class="box"></span>';
+    return "<tr"+(it.status==="fail"?' style="background:#FDF0EE"':"")+'><td>'+esc(it.text)+"</td><td class='c'>"+pass+"</td><td class='c'>"+fail+"</td><td>"+esc(it.comment)+"</td></tr>";
+  }).join("");
+  var html="<!doctype html><html><head><meta charset='utf-8'><title>Weekly Van Checklist</title><style>body{font-family:Calibri,Arial,sans-serif;max-width:860px;margin:30px auto;padding:0 16px;color:#000}h1{text-align:center;font-size:27px;margin:0}p.sub{margin:20px 0 12px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:1px solid #000;padding:7px 9px;font-size:15px;text-align:left;font-weight:400}td.c{text-align:center}.box{display:inline-grid;place-items:center;width:20px;height:20px;border:1.8px solid #000;font-weight:700}.sp td{height:24px;padding:0}</style></head><body>"
+    +"<h1>Weekly Van Checklist</h1><p class='sub'>Complete this checklist weekly to help ensure the vehicle remains roadworthy, safe, and compliant.</p>"
+    +"<table><colgroup><col style='width:23%'><col style='width:28%'><col style='width:20%'><col style='width:29%'></colgroup>"
+    +"<tr><td>Vehicle Registration:</td><td style='text-align:center;font-size:18px'>"+esc(d.reg)+"</td><td>Week Commencing:</td><td style='text-align:center'>"+esc(d.week)+"</td></tr>"
+    +"<tr><td>Driver Name:</td><td style='text-align:center'>"+esc(d.driver)+"</td><td>Mileage:</td><td style='text-align:center'>"+esc(d.mileage)+"</td></tr>"
+    +"<tr class='sp'><td colspan='4'></td></tr></table>"
+    +"<table style='margin-top:-1px'><colgroup><col style='width:56%'><col style='width:9%'><col style='width:9%'><col style='width:26%'></colgroup>"
+    +"<tr><th>Check Item</th><th>Pass</th><th>Fail</th><th>Comments</th></tr>"+rows+"</table>"
+    +"<table style='margin-top:24px'><colgroup><col style='width:25%'><col style='width:34%'><col style='width:14%'><col style='width:27%'></colgroup>"
+    +"<tr><td>Driver Signature:</td><td style='text-align:center'>"+esc(d.driverSig)+"</td><td>Date:</td><td style='text-align:center'>"+esc(d.driverDate)+"</td></tr>"
+    +"<tr><td>Supervisor Signature:</td><td style='text-align:center'>"+esc(d.supSig)+"</td><td>Date:</td><td style='text-align:center'>"+esc(d.supDate)+"</td></tr>"
+    +(d.notes?"<tr><td>Notes:</td><td colspan='3'>"+esc(d.notes)+"</td></tr>":"")
+    +"</table></body></html>";
+  saveBlob(new Blob([html],{type:"text/html"}),fname("html")); toast("HTML copy downloaded");
+}
+render();
+</script>
+</body>
+</html>
